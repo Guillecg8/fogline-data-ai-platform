@@ -96,21 +96,24 @@ produce identical tables across five waves, including late events, duplicates an
 uv run poe lh-benchmark   # writes BENCHMARK.md for your machine
 ```
 
-Numbers from the committed `BENCHMARK.md` (Windows AMD64, 22 CPUs, both sources, one new daily
-batch added to N days of history, median of 3 runs):
+`BENCHMARK.md` holds two measurements, both with both sources, one new daily batch added to N days
+of history, median of 3 runs. They are separate runs in different environments; compare the
+speed-ups within each one, not the times across them.
 
-| History | Full rebuild | Incremental | Speed-up |
-|---|---|---|---|
-| 30 days | 0.19 s | 0.24 s | 0.8x |
-| 90 days | 0.24 s | 0.27 s | 0.9x |
-| 180 days | 0.35 s | 0.30 s | 1.1x |
-| 360 days | 0.54 s | 0.33 s | 1.6x |
+| History | Windows AMD64, 22 CPUs (2026-11-12): full / incremental | Speed-up | WSL2 Linux x86_64, 22 CPUs (2026-12-15): full / incremental | Speed-up |
+|---|---|---|---|---|
+| 30 days | 0.19 s / 0.24 s | 0.8x | 0.32 s / 0.38 s | 0.8x |
+| 90 days | 0.24 s / 0.27 s | 0.9x | 0.40 s / 0.41 s | 1.0x |
+| 180 days | 0.35 s / 0.30 s | 1.1x | 0.52 s / 0.37 s | 1.4x |
+| 360 days | 0.54 s / 0.33 s | 1.6x | 0.76 s / 0.41 s | 1.8x |
 
-With little history the incremental run is slightly slower (the MERGE has a fixed cost); it
-becomes faster somewhere between 90 and 180 days of history and the gap widens from there.
+With little history the incremental run is slightly slower, which is consistent with a fixed
+MERGE cost (not profiled). In both environments it becomes faster somewhere between 90 and
+180 days of history (on WSL2 the two are level at 90 days), and the gap widens from there.
 Our working hypothesis is that most of the remaining incremental time is the Delta MERGE itself,
 so partitioning Bronze would not help yet; no profile backs this in the repository.
-Your own numbers will differ; commit the `BENCHMARK.md` generated on your machine.
+Your own numbers will differ. `lh-benchmark` rewrites `BENCHMARK.md` with one table for the
+current machine; pass `--output <file>` to keep the committed measurements.
 
 ## Step 6: demand forecasting, evaluated honestly
 
