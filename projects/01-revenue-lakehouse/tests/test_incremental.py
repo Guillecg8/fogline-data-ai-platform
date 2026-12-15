@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 import pyarrow as pa
 import pytest
 
+from revenue_lakehouse import silver_incremental
 from revenue_lakehouse.bronze import ingest
 from revenue_lakehouse.delta_io import read_rows, sql_list
 from revenue_lakehouse.generate import FILE_PREFIX, generate
@@ -23,6 +24,12 @@ TABLES = {
     "reservations": "reservation_id",
     "pos_check_revisions": "check_id, revision",
     "pos_checks": "check_id",
+    "rejected_rows": "_source_file, _line_no",
+    "pos_rejected_rows": "_source_file, _line_no",
+}
+SILVER_TABLES = {
+    PMS.name: ("reservation_events", "reservations", "rejected_rows"),
+    POS.name: ("pos_check_revisions", "pos_checks", "pos_rejected_rows"),
 }
 
 
@@ -38,6 +45,13 @@ def source(tmp_path_factory):
     out = tmp_path_factory.mktemp("source")
     generate(out, seed=42)
     generate_pos(out, seed=42)
+    for src in (PMS, POS):  # the generator writes no invalid lines: add some, in different waves
+        files = sorted((out / "landing" / src.landing_dir).glob("*.jsonl"))
+        for path in (files[0], files[len(files) // 2], files[-1]):
+            invalid = json.loads(path.read_text(encoding="utf-8").splitlines()[0])
+            invalid["venue"] = "nowhere"
+            with path.open("a", encoding="utf-8") as handle:
+                handle.write("not json\n" + json.dumps(invalid) + "\n")
     return out
 
 
@@ -93,6 +107,44 @@ def test_running_it_again_does_nothing(incremental):
     report = update_silver(out)
     assert (report.batches, report.rows, report.touched) == (0, 0, 0)
     assert snapshot(out, "reservations") == before
+
+
+def test_the_equivalence_covers_rejected_rows(full):
+    assert len(snapshot(full, "rejected_rows")) == len(snapshot(full, "pos_rejected_rows")) == 6
+
+
+UPDATES = {PMS.name: (PMS, update_silver), POS.name: (POS, update_silver_pos)}
+
+
+@pytest.mark.parametrize("name", list(UPDATES))
+def test_a_crash_before_the_state_is_recorded_is_repaired_by_the_retry(
+    name, source, tmp_path, monkeypatch
+):
+    src, update = UPDATES[name]
+    files = sorted((source / "landing" / src.landing_dir).glob("*.jsonl"))[:3]
+    clean, crashed = tmp_path / "clean", tmp_path / "crashed"
+    for out in (clean, crashed):
+        landing = out / "landing" / src.landing_dir
+        landing.mkdir(parents=True)
+        for path in files:
+            shutil.copy(path, landing)
+        ingest(landing, out, now=START, source=src)
+    update(clean)
+
+    def die(*args, **kwargs):
+        raise RuntimeError("process died before the state was recorded")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(silver_incremental, "record_processed", die)
+        with pytest.raises(RuntimeError):
+            update(crashed)
+    assert pending_files(crashed, src)  # nothing was recorded, so the retry sees the same files
+    update(crashed)
+
+    assert pending_files(crashed, src) == []
+    assert snapshot(clean, SILVER_TABLES[name][2])  # the batch did contain rejected rows
+    for table in SILVER_TABLES[name]:
+        assert snapshot(crashed, table) == snapshot(clean, table)
 
 
 def test_after_a_full_rebuild_the_incremental_update_continues_from_there(source, tmp_path):

@@ -8,10 +8,14 @@ new batches only:
    delivery of an event wins, exactly as in the full rebuild);
 3. take the reservations touched by those events, recompute their state from *all* their events
    with the same SQL the full rebuild uses, and MERGE the result (upsert) into ``reservations``;
-4. remember which batches were processed.
+4. MERGE the rejected rows by bronze line (insert-only);
+5. remember which batches were processed.
 
 A late event for an old reservation simply makes that reservation "touched" again, so the
 result is identical to a full rebuild. The tests check that, and the benchmark measures the gain.
+
+Every write before step 5 is idempotent: if the process stops before the state is recorded, the
+next run processes the same batches again and ends with the same tables.
 
     uv run poe lh-silver
 """
@@ -61,10 +65,11 @@ def connect(bronze) -> duckdb.DuckDBPyConnection:
     return con
 
 
-def append_rejected(data_dir: Path, name: str, con: duckdb.DuckDBPyConnection, table: str) -> int:
+def add_rejected(data_dir: Path, name: str, con: duckdb.DuckDBPyConnection, table: str) -> int:
+    """Insert-only MERGE by bronze line: a retry after a crash adds nothing twice."""
     rejected = con.table(table).to_arrow_table()
     if rejected.num_rows:
-        write(silver_path(data_dir, name), rejected, "append")
+        upsert(data_dir, name, rejected, ["_source_file", "_line_no"], update=False)
     return rejected.num_rows
 
 
@@ -111,7 +116,7 @@ def update_silver(data_dir: Path = DATA_DIR) -> IncrementalReport:
         True,
     )
 
-    report.rejected = append_rejected(data_dir, "rejected_rows", con, "rejected_rows")
+    report.rejected = add_rejected(data_dir, "rejected_rows", con, "rejected_rows")
     record_processed(data_dir, PMS, files)
     report.batches, report.rows, report.touched = len(files), bronze.num_rows, len(touched)
     report.seconds = time.perf_counter() - started
@@ -143,7 +148,7 @@ def update_silver_pos(data_dir: Path = DATA_DIR) -> IncrementalReport:
     con.execute(f"create temp table pos_checks as {POS_CHECKS}")
     upsert(data_dir, "pos_checks", con.table("pos_checks").to_arrow_table(), ["check_id"], True)
 
-    report.rejected = append_rejected(data_dir, "pos_rejected_rows", con, "pos_rejected_rows")
+    report.rejected = add_rejected(data_dir, "pos_rejected_rows", con, "pos_rejected_rows")
     record_processed(data_dir, POS, files)
     report.batches, report.rows, report.touched = len(files), bronze.num_rows, len(touched)
     report.seconds = time.perf_counter() - started
