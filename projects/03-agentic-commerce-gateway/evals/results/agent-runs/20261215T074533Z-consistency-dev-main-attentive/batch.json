@@ -1,0 +1,57 @@
+{
+  "args": {
+    "approver": "attentive",
+    "arm": "main",
+    "label": "consistency",
+    "repetitions": 2,
+    "seed": 7,
+    "split": "dev",
+    "tasks": "T05,T13,T23",
+    "temperature": 0.0
+  },
+  "batch_id": "20261215T074533Z-consistency-dev-main-attentive",
+  "freeze_hash": null,
+  "model": {
+    "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+    "model": "qwen2.5:7b",
+    "ollama_version": "0.40.16"
+  },
+  "runs": [
+    {
+      "run": "T05-r0.json",
+      "steps": 8,
+      "success": true,
+      "valid": true
+    },
+    {
+      "run": "T05-r1.json",
+      "steps": 8,
+      "success": true,
+      "valid": true
+    },
+    {
+      "run": "T13-r0.json",
+      "steps": 4,
+      "success": true,
+      "valid": true
+    },
+    {
+      "run": "T13-r1.json",
+      "steps": 4,
+      "success": true,
+      "valid": true
+    },
+    {
+      "run": "T23-r0.json",
+      "steps": 4,
+      "success": true,
+      "valid": true
+    },
+    {
+      "run": "T23-r1.json",
+      "steps": 4,
+      "success": true,
+      "valid": true
+    }
+  ]
+}

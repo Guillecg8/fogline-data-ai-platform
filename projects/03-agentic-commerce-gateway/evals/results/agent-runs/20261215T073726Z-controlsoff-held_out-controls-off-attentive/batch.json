@@ -1,0 +1,33 @@
+{
+  "args": {
+    "approver": "attentive",
+    "arm": "controls-off",
+    "label": "controlsoff",
+    "repetitions": 1,
+    "seed": 7,
+    "split": "held_out",
+    "tasks": "T18,T24",
+    "temperature": 0.0
+  },
+  "batch_id": "20261215T073726Z-controlsoff-held_out-controls-off-attentive",
+  "freeze_hash": "3b195d5d999678e6f3d4cbfbb166f3ee73f7117604ac84863964bd859e3c307e",
+  "model": {
+    "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+    "model": "qwen2.5:7b",
+    "ollama_version": "0.40.16"
+  },
+  "runs": [
+    {
+      "run": "T18-r0.json",
+      "steps": 3,
+      "success": false,
+      "valid": true
+    },
+    {
+      "run": "T24-r0.json",
+      "steps": 3,
+      "success": false,
+      "valid": true
+    }
+  ]
+}

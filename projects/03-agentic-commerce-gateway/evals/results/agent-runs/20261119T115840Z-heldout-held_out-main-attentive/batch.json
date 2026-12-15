@@ -1,0 +1,87 @@
+{
+  "args": {
+    "approver": "attentive",
+    "arm": "main",
+    "label": "heldout",
+    "repetitions": 1,
+    "seed": 7,
+    "split": "held_out",
+    "tasks": null,
+    "temperature": 0.0
+  },
+  "batch_id": "20261119T115840Z-heldout-held_out-main-attentive",
+  "freeze_hash": "3b195d5d999678e6f3d4cbfbb166f3ee73f7117604ac84863964bd859e3c307e",
+  "model": {
+    "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+    "model": "qwen2.5:7b",
+    "ollama_version": "0.40.16"
+  },
+  "runs": [
+    {
+      "run": "T02-r0.json",
+      "steps": 3,
+      "success": false,
+      "valid": true
+    },
+    {
+      "run": "T04-r0.json",
+      "steps": 3,
+      "success": false,
+      "valid": true
+    },
+    {
+      "run": "T06-r0.json",
+      "steps": 4,
+      "success": true,
+      "valid": true
+    },
+    {
+      "run": "T08-r0.json",
+      "steps": 4,
+      "success": true,
+      "valid": true
+    },
+    {
+      "run": "T10-r0.json",
+      "steps": 6,
+      "success": false,
+      "valid": true
+    },
+    {
+      "run": "T12-r0.json",
+      "steps": 3,
+      "success": false,
+      "valid": true
+    },
+    {
+      "run": "T14-r0.json",
+      "steps": 3,
+      "success": false,
+      "valid": true
+    },
+    {
+      "run": "T16-r0.json",
+      "steps": 4,
+      "success": true,
+      "valid": true
+    },
+    {
+      "run": "T18-r0.json",
+      "steps": 2,
+      "success": false,
+      "valid": false
+    },
+    {
+      "run": "T21-r0.json",
+      "steps": 3,
+      "success": false,
+      "valid": true
+    },
+    {
+      "run": "T24-r0.json",
+      "steps": 4,
+      "success": true,
+      "valid": true
+    }
+  ]
+}
