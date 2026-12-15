@@ -21,7 +21,7 @@ systems judged on held-out evaluations, failures included.
 | Project | Problem | What it demonstrates | Key result |
 |---|---|---|---|
 | [P1 Revenue Lakehouse](projects/01-revenue-lakehouse/README.md) | Raw hotel and restaurant feeds arrive late, duplicated, revised and with schema changes | Data contracts with quarantine and replay, incremental Silver tested equal to a full rebuild, Gold verified against ground truth, a forecast backtest | Gold matches the truth on **730 of 730** venue-days in each of its two tables. Forecast lift against the best baseline: hotel occupancy **−8.7% [95% CI −17.0%, −1.7%]** (the model is worse), restaurant covers **+0.6% [−3.7%, +5.1%]** (a tie) |
-| [P2 Ops Knowledge Copilot](projects/02-ops-knowledge-copilot/README.md) | Operations documents change, so plain retrieval returns stale fees and expired contracts | Validity-aware hybrid retrieval, citations enforced in code, abstention, an MCP server, held-out evaluation with CI gates | Held-out set (20 questions, never tuned on): **80% pass**, 10% wrong answers, 13% false abstentions. Development set (60 questions): 92%. No confidence interval is reported |
+| [P2 Ops Knowledge Copilot](projects/02-ops-knowledge-copilot/README.md) | Operations documents change, so plain retrieval returns stale fees and expired contracts | Validity-aware hybrid retrieval, citations enforced in code, abstention, an MCP server, held-out evaluation with CI gates | Held-out set (20 questions, never tuned on): **16 of 20 pass (80%)**; of the other 4, 2 are wrong answers (2 of 20, 10%) and 2 are false abstentions (2 of the 15 answerable questions, 13%). Development set, tuned on: 55 of 60 (92%). No confidence interval is reported |
 | [P3 Agentic Commerce Gateway](projects/03-agentic-commerce-gateway/README.md) | An LLM purchasing agent can misread a task, loop, or follow instructions hidden in product text | Deterministic policy, out-of-band human approval, a hash-chained audit trail, an independent oracle, dev and held-out agent runs | **0** completed forbidden actions in 77 main-arm runs, which is weak evidence on its own. **15 of 15** scripted attack scenarios behaved as specified. Agent task success on the held-out set: **4 of 11 (Wilson 95%: 0.152 to 0.646)** |
 
 Sources: P1, [README](projects/01-revenue-lakehouse/README.md) and
@@ -29,7 +29,14 @@ Sources: P1, [README](projects/01-revenue-lakehouse/README.md) and
 [evals/REPORT.md](projects/02-ops-knowledge-copilot/evals/REPORT.md). P3,
 [README](projects/03-agentic-commerce-gateway/README.md),
 [scenarios.md](projects/03-agentic-commerce-gateway/evals/results/scenarios.md) and
-[agent_summary.md](projects/03-agentic-commerce-gateway/evals/results/agent_summary.md).
+[agent_summary.md](projects/03-agentic-commerce-gateway/evals/results/agent_summary.md). The P2
+counts come from the saved results in
+[evals/results](projects/02-ops-knowledge-copilot/evals/results/) (`qwen2.5:7b`, v1-sections).
+
+![P3 demo: a client calls the gateway's MCP tools, a purchase above the approval threshold waits for a human approval through the CLI, a checkout over the spend cap is denied, the audit chain verifies, and a tampered copy of the database fails verification](projects/03-agentic-commerce-gateway/demo/p3-demo.gif)
+
+*Scripted client and scripted approver, no model: real server and approval CLI.* More in the
+[P3 README](projects/03-agentic-commerce-gateway/README.md).
 
 ## Architecture
 
@@ -116,8 +123,12 @@ flowchart LR
   held-out tasks, freezes the code before the held-out run, and judges every final database with
   an oracle that shares no code with the gateway.
 - **Decisions in writing.** Model, prompt, backtest design, trust boundary and storage choices are
-  recorded as ADRs, several of them before the results existed:
-  [ADR index](docs/decisions/README.md).
+  recorded as ADRs ([index](docs/decisions/README.md)). Git history shows two of them committed
+  before the work they govern:
+  [ADR 0002](docs/decisions/0002-demand-forecast-backtest.md) (forecast design and expected
+  outcome) before the backtest code and its results, and
+  [ADR 0003](docs/decisions/0003-commerce-gateway-trust-boundary.md) (gateway trust boundary)
+  before any gateway code.
 - **CI** runs lint and the full offline test suite on Ubuntu and Windows
   ([ci.yml](.github/workflows/ci.yml)).
 
@@ -145,8 +156,8 @@ how to rerun its evaluations.
 - **Small samples.** 20 held-out questions in P2 and 11 held-out tasks in P3, so the intervals are
   wide.
 - **Status.** P2 is complete. P1 has the lakehouse, incremental Silver and the forecast backtest;
-  deployment on Databricks Free Edition is **planned, not deployed**. P3 has the gateway, the
-  scripted attack scenarios, and dev and held-out agent runs.
+  deployment on Databricks Free Edition is **planned, not deployed**. P3 has the gateway,
+  scripted attack scenarios, dev and held-out agent runs, and a recorded demo.
 
 ## Stack
 
