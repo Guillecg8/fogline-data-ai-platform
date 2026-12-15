@@ -26,12 +26,12 @@ Constraints that shape every decision:
 
 | Path | State | Purpose |
 |---|---|---|
-| `projects/01-revenue-lakehouse` | in progress | Bronze/Silver/Gold lakehouse (DuckDB + Delta Lake) over two hostile synthetic sources (PMS reservations, restaurant POS), data contracts, quarantine and replay, incremental Silver, Gold KPIs verified against generator ground truth |
+| `projects/01-revenue-lakehouse` | in progress (lakehouse, incremental Silver and forecast backtest done; Databricks deployment not started) | Bronze/Silver/Gold lakehouse (DuckDB + Delta Lake) over two hostile synthetic sources (PMS reservations, restaurant POS), data contracts, quarantine and replay, incremental Silver, Gold KPIs verified against generator ground truth, demand-forecast backtest (seasonal baselines vs LightGBM) |
 | `projects/02-ops-knowledge-copilot` | done | RAG copilot: hybrid retrieval (BM25 + ChromaDB, RRF, `as_of` validity), grounded answers with citations, MCP server, held-out evals, CI quality gates |
-| `projects/03-agentic-commerce-gateway` | in progress (A5: store, audit, policy, MCP server, approval CLI; no agent runs yet) | Agent-facing gateway that makes the Fogline Pantry store purchasable by agents: deterministic policy (spend cap, categories, approval threshold, price locks, stock), out-of-band human approval, hash-chained audit, 8 MCP tools, simulated payment only; 25 agent tasks, adversarial evals, recorded demo |
+| `projects/03-agentic-commerce-gateway` | done (evaluation closed: dev passes, one held-out batch on freeze v1, controls-off arm; no further held-out batch planned; demo recorded; README with results) | Agent-facing gateway that makes the Fogline Pantry store purchasable by agents: deterministic policy (spend cap, categories, approval threshold, price locks, stock), out-of-band human approval, hash-chained audit, 8 MCP tools, simulated payment only; 25 agent tasks, adversarial evals, recorded demo |
 
-Planned next for P1: demand forecasting (seasonal baseline vs LightGBM, walk-forward backtesting,
-MLflow), then Databricks Free Edition deployment. P2 reads P1's Gold exports through the
+P1 demand forecasting is done as a walk-forward backtest (`BACKTEST.md`, ADR 0002; MLflow was not
+used). Planned next for P1: Databricks Free Edition deployment. P2 reads P1's Gold exports through the
 `mcp-lakehouse` task.
 
 ## Commands
@@ -44,20 +44,24 @@ uv run poe check              # ruff check + ruff format --check + pytest. MUST 
 uv run poe format             # ruff fix + format
 uv run poe test               # pytest only
 uv run poe lh-all             # P1: generate, ingest, silver, gold, verify
-uv run poe lh-benchmark       # P1: full rebuild vs incremental, writes BENCHMARK.md
+uv run poe lh-benchmark       # P1: full rebuild vs incremental; rewrites BENCHMARK.md (use --output to keep it)
 uv run poe eval-all           # P2 evals (needs Ollama reachable)
 ```
 
 Other P1 tasks: `lh-generate`, `lh-contracts`, `lh-ingest`, `lh-silver` (incremental by default,
-`--full` rebuilds), `lh-gold`, `lh-verify`. Other P2 tasks: `ingest`, `search`, `ask`, `mcp`,
-`mcp-demo`, `eval-retrieval`, `eval`, `eval-report`, `mcp-lakehouse`. P3 task: `cg-scenarios`
-(scripted attack scenarios and the oracle self-test; rewrites `evals/results/scenarios.*`).
+`--full` rebuilds), `lh-gold`, `lh-verify`, `lh-backtest` (writes `BACKTEST.md` and
+`backtest_results.json`). Other P2 tasks: `ingest`, `search`, `ask`, `mcp`,
+`mcp-demo`, `eval-retrieval`, `eval`, `eval-report`, `mcp-lakehouse`. P3 tasks: `cg-scenarios`
+(scripted attack scenarios and the oracle self-test; rewrites `evals/results/scenarios.*`),
+`cg-agent-summary` (rebuilds `agent_summary.*` from the committed run records), `cg-agents` (agent
+runs, needs Ollama; a held-out batch is refused unless the code matches the latest freeze),
+`cg-freeze`, `cg-demo`.
 
 ## Layout
 
 ```
 contracts/                      root data contracts (gold_kpis.yaml)
-docs/decisions/                 ADRs (0001 = model, prompt and retrieval for P2)
+docs/decisions/                 ADRs 0001 to 0008, index in README.md
 docs/architecture/              diagrams and architecture notes
 projects/<nn>-<name>/
   src/<package>/                code (src layout)
@@ -118,8 +122,8 @@ projects/<nn>-<name>/
 - Answers must cite sources. If retrieval finds no support, the copilot says so instead of guessing.
 - Quality changes need evidence: run the held-out evals and record results in `evals/results`. Model,
   prompt or retrieval choices go in an ADR under `docs/decisions/`.
-- The MCP server exposes `search_documents` and `query_kpi`. `OPS_COPILOT_KPI_DIR` selects the KPI source
-  (sample or P1 exports). Keep tool schemas stable.
+- The MCP server exposes `search_documents`, `get_document`, `list_kpis` and `query_kpi`.
+  `OPS_COPILOT_KPI_DIR` selects the KPI source (sample or P1 exports). Keep tool schemas stable.
 
 ## How to work
 

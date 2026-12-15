@@ -8,4 +8,5 @@ data/
 !data/sample/
 chroma/
 *.duckdb
-.DS_Storeprojects/01-revenue-lakehouse/data/
+.DS_Store
+projects/01-revenue-lakehouse/data/
