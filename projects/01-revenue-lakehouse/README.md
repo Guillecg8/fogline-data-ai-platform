@@ -27,7 +27,7 @@ Work in progress. Medallion lakehouse that turns hotel reservation events into t
 - `bronze/pms_reservation_events`: every accepted line, untouched (`_payload`), plus load metadata
   (file, hash, line number, load time, contract version, row-level errors). Because the raw line is
   kept, a schema change at the source cannot break this layer.
-- `ops/batch_ledger`: one entry per decision about a batch (loaded, or quarantined and why).
+- `ops/batch_ledger_<source>`: one entry per decision about a batch (loaded, or quarantined and why).
 - It is idempotent (a second run loads nothing), a loaded file that changes is an error, and if a
   run stops between the two writes the next run repairs the ledger.
 
@@ -96,7 +96,8 @@ produce identical tables across five waves, including late events, duplicates an
 uv run poe lh-benchmark   # writes BENCHMARK.md for your machine
 ```
 
-Indicative numbers (2-CPU sandbox, both sources, one new daily batch added to N days of history):
+Numbers from the committed `BENCHMARK.md` (Windows AMD64, 22 CPUs, both sources, one new daily
+batch added to N days of history, median of 3 runs):
 
 | History | Full rebuild | Incremental | Speed-up |
 |---|---|---|---|
@@ -105,8 +106,10 @@ Indicative numbers (2-CPU sandbox, both sources, one new daily batch added to N 
 | 180 days | 0.35 s | 0.30 s | 1.1x |
 | 360 days | 0.54 s | 0.33 s | 1.6x |
 
-With little history the incremental run is slightly slower (the MERGE has a fixed cost); it breaks even around 180 days and the gap widens from there.
-Profiling shows the remaining incremental time is mostly the Delta MERGE itself, so partitioning Bronze would not help yet.
+With little history the incremental run is slightly slower (the MERGE has a fixed cost); it
+becomes faster somewhere between 90 and 180 days of history and the gap widens from there.
+Our working hypothesis is that most of the remaining incremental time is the Delta MERGE itself,
+so partitioning Bronze would not help yet; no profile backs this in the repository.
 Your own numbers will differ; commit the `BENCHMARK.md` generated on your machine.
 
 ## Step 6: demand forecasting, evaluated honestly
