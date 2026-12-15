@@ -51,6 +51,7 @@ cg-scenarios = "python projects/03-agentic-commerce-gateway/evals/report.py"
 cg-freeze = "python projects/03-agentic-commerce-gateway/evals/freeze.py"
 cg-agents = "python projects/03-agentic-commerce-gateway/evals/run_agents.py"
 cg-agent-summary = "python projects/03-agentic-commerce-gateway/evals/agent_summary.py"
+cg-demo = "python projects/03-agentic-commerce-gateway/demo/run_demo.py"
 
 [tool.poe.tasks.mcp-lakehouse]
 help = "MCP server reading the KPIs exported by the lakehouse (run lh-all first)"
