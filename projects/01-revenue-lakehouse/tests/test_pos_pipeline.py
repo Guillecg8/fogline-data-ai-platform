@@ -1,7 +1,8 @@
 import csv
 import json
 import re
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 import duckdb
 import pytest
@@ -188,3 +189,36 @@ def test_a_day_without_checks_is_a_row_of_zeros_not_a_missing_row(tmp_path):
     rows = read_rows(tmp_path / "gold" / "restaurant_daily")
     assert len(rows) == 4  # two days, two restaurants
     assert saltgrass(tmp_path, date(2026, 1, 8))["covers"] == 0
+
+
+@pytest.mark.parametrize(
+    ("first_day", "first_day_hours"),
+    [(date(2026, 3, 7), 23), (date(2026, 10, 31), 25)],  # spring forward, fall back
+)
+def test_a_dst_night_puts_every_check_in_exactly_one_business_day(
+    tmp_path, first_day, first_day_hours
+):
+    """One check every 15 minutes over two business days around a DST change. Each business day
+    is the interval [04:00 local, 04:00 local the next day), computed here with zoneinfo."""
+    local = ZoneInfo("America/Los_Angeles")
+    second_day = first_day + timedelta(days=1)
+    starts = [
+        datetime.combine(day, time(4), tzinfo=local).astimezone(UTC)
+        for day in (first_day, second_day, second_day + timedelta(days=1))
+    ]
+    assert (starts[1] - starts[0]) / timedelta(hours=1) == first_day_hours
+
+    expected, rows, moment = {}, [], starts[0]
+    while moment < starts[2]:
+        check_id = f"CHK-{len(rows):04d}"
+        expected[check_id] = first_day if moment < starts[1] else second_day
+        rows.append(check(check_id, 1, moment.astimezone(local).isoformat(), covers=1))
+        moment += timedelta(minutes=15)
+    land(tmp_path / "landing" / "pos", second_day.isoformat(), rows)
+    run_pos(tmp_path, first_day, second_day)
+
+    checks = read_rows(silver_path(tmp_path, "pos_checks"))
+    found = {r["check_id"]: r["business_date"] for r in checks}
+    assert found == expected
+    assert saltgrass(tmp_path, first_day)["covers"] == first_day_hours * 4
+    assert saltgrass(tmp_path, second_day)["covers"] == 24 * 4

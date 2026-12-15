@@ -213,3 +213,43 @@ def test_the_copilot_can_read_what_the_lakehouse_exports(built, monkeypatch):
     )
     assert result["source"].startswith(kpi.LAKEHOUSE_SOURCE)
     assert result["rows"] == [{"period": "total", "value": round(expected, 4)}]
+
+
+def test_dst_changes_neither_event_order_nor_room_nights(tmp_path):
+    """On 2026-11-01 01:00-02:00 happens twice. E2 is later in time but earlier on the wall clock,
+    so ordering by local wall-clock text would keep the wrong state."""
+    landing, data = tmp_path / "landing", tmp_path / "data"
+    stay = {"check_in": "2026-10-31", "check_out": "2026-11-02"}
+    spring = {"check_in": "2026-03-07", "check_out": "2026-03-09"}
+    land(
+        landing,
+        "2026-11-01",
+        [
+            event("E1", "R1", "created", "2026-11-01T01:30:00-07:00", **stay),
+            event("E2", "R1", "cancelled", "2026-11-01T01:15:00-08:00", **stay),
+            event("E3", "R2", "created", "2026-11-01T01:45:00-07:00", **stay),
+            event("E4", "R2", "modified", "2026-11-01T01:05:00-08:00", nightly_rate=90.0, **stay),
+            event("E5", "R3", "created", "2026-03-08T01:30:00-08:00", **spring),
+            event("E6", "R3", "modified", "2026-03-08T03:30:00-07:00", nightly_rate=80.0, **spring),
+        ],
+    )
+    ingest(landing, data, now=NOW)
+    build_silver(data)
+    build_gold(data, date(2026, 3, 6), date(2026, 11, 2))
+
+    found = reservations(data)
+    assert found["R1"]["status"] == "cancelled"
+    assert (found["R2"]["status"], found["R2"]["rate"]) == ("active", Decimal("90.00"))
+    assert found["R3"]["rate"] == Decimal("80.00")
+    marina = {
+        r["date"]: (r["rooms_sold"], r["room_revenue"])
+        for r in read_rows(data / "gold" / "hotel_daily")
+        if r["venue"] == "fogline-marina"
+    }
+    nights = {d: v for d, v in marina.items() if v != (0, 0.0)}
+    assert nights == {
+        date(2026, 3, 7): (1, 80.0),
+        date(2026, 3, 8): (1, 80.0),
+        date(2026, 10, 31): (1, 90.0),
+        date(2026, 11, 1): (1, 90.0),
+    }
