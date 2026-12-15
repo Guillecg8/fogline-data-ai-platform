@@ -144,7 +144,14 @@ uv run poe cg-agents --split dev
 
 A held-out batch is refused unless the code matches the latest freeze.
 
-Demo recording: pending.
+![Terminal recording of the scripted demo: a client calls the gateway's MCP tools, a purchase above the approval threshold waits for a human approval through the CLI, a checkout over the spend cap is denied, the audit chain verifies, and a tampered copy of the database fails verification](demo/p3-demo.gif)
+
+Scripted client and scripted approver (no model) against the real server and the real approval
+CLI; the independent oracle checks the final database. Regenerate with `uv run poe cg-demo`;
+replay the recording with `asciinema play demo/p3-demo.cast`.
+
+What it shows: injected product text ignored, purchase above the threshold waiting for human
+approval, spend cap denial, audit chain verified, and a tampered copy detected.
 
 ## Design decisions
 
